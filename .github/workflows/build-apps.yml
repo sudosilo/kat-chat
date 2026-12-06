@@ -10,8 +10,7 @@ on:
       - "src-tauri/**"
       - ".github/workflows/build-apps.yml"
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: build-apps
@@ -19,6 +18,8 @@ concurrency:
 
 jobs:
   release:
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.v.outputs.tag }}
@@ -38,12 +39,16 @@ jobs:
             --notes "Android APK and Windows installer built from commit ${{ github.sha }}."
 
   windows:
+    permissions:
+      contents: write
     needs: release
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: swatinem/rust-cache@v2
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: "src-tauri -> target"
       - uses: actions/setup-node@v4
@@ -72,6 +77,8 @@ jobs:
             "Cat-Command-Chat-${{ needs.release.outputs.version }}.msi"
 
   android:
+    permissions:
+      contents: write
     needs: release
     runs-on: ubuntu-latest
     steps:
@@ -85,6 +92,8 @@ jobs:
             exit 1
           fi
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -98,10 +107,10 @@ jobs:
             yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;27.0.12077973" > /dev/null
             echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> "$GITHUB_ENV"
           fi
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-linux-android,armv7-linux-androideabi
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: "src-tauri -> target"
       - uses: actions/setup-node@v4
@@ -153,6 +162,8 @@ jobs:
             "Cat-Command-Chat-${{ needs.release.outputs.version }}.apk"
 
   publish:
+    permissions:
+      contents: write
     needs: [release, windows, android]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
